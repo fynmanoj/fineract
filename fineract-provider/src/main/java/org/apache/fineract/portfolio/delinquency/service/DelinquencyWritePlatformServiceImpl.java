@@ -105,7 +105,8 @@ public class DelinquencyWritePlatformServiceImpl implements DelinquencyWritePlat
 
     @PostConstruct
     public void addListeners() {
-        businessEventNotifierService.addPostBusinessEventListener(LoanDelinquencyRangeChangeBusinessEvent.class,
+        businessEventNotifierService.addPostBusinessEventListener(
+                LoanDelinquencyRangeChangeBusinessEvent.class,
                 new DelinquencyHookListener());
     }
 
@@ -624,7 +625,8 @@ public class DelinquencyWritePlatformServiceImpl implements DelinquencyWritePlat
         }
     }
 
-    private final class DelinquencyHookListener implements BusinessEventListener<LoanDelinquencyRangeChangeBusinessEvent> {
+    private final class DelinquencyHookListener
+            implements BusinessEventListener<LoanDelinquencyRangeChangeBusinessEvent> {
 
         @Override
         public void onBusinessEvent(LoanDelinquencyRangeChangeBusinessEvent event) {
@@ -639,13 +641,22 @@ public class DelinquencyWritePlatformServiceImpl implements DelinquencyWritePlat
                 payload.put("timestamp", Instant.now().toString());
 
                 AppUser appUser = context.authenticatedUser();
+
                 String serializedPayload = toApiResultJsonSerializer.serialize(payload);
-                HookEventSource hookEventSource = new HookEventSource("LOAN", "DELINQUENCYCHANGE");
-                HookEvent hookEvent = new HookEvent(hookEventSource, serializedPayload, appUser, ThreadLocalContextUtil.getContext());
+                HookEventSource hookEventSource =
+                        new HookEventSource("LOAN", "DELINQUENCYCHANGE");
+
+                HookEvent hookEvent = new HookEvent(
+                        hookEventSource,
+                        serializedPayload,
+                        appUser,
+                        ThreadLocalContextUtil.getContext());
 
                 applicationContext.publishEvent(hookEvent);
 
-                log.info("Published HookEvent for delinquent loan {} (client {})", loan.getId(), loan.getClientId());
+                log.info("Published HookEvent for delinquent loan {} (client {})",
+                        loan.getId(), loan.getClientId());
+
             } catch (Exception e) {
                 log.error("Failed to publish delinquency HookEvent", e);
             }

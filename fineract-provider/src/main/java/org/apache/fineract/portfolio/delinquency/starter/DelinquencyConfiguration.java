@@ -76,9 +76,11 @@ public class DelinquencyConfiguration {
             LoanDelinquencyDomainService loanDelinquencyDomainService,
             LoanInstallmentDelinquencyTagRepository loanInstallmentDelinquencyTagRepository,
             DelinquencyReadPlatformService delinquencyReadPlatformService, LoanDelinquencyActionRepository loanDelinquencyActionRepository,
-            DelinquencyActionParseAndValidator delinquencyActionParseAndValidator,
-            DelinquencyEffectivePauseHelper delinquencyEffectivePauseHelper, ApplicationContext applicationContext,
-            PlatformSecurityContext context, ToApiJsonSerializer toApiResultJsonSerializer) {
+                                                                           DelinquencyActionParseAndValidator delinquencyActionParseAndValidator,
+                                                                           DelinquencyEffectivePauseHelper delinquencyEffectivePauseHelper,
+                                                                           ApplicationContext applicationContext,
+                                                                           PlatformSecurityContext context,
+                                                                           ToApiJsonSerializer<Object> toApiResultJsonSerializer) {
         return new DelinquencyWritePlatformServiceImpl(dataValidatorBucket, dataValidatorRange, repositoryRange, repositoryBucket,
                 repositoryBucketMappings, loanDelinquencyTagRepository, loanRepository, loanProductRepository, businessEventNotifierService,
                 applicationContext, context, toApiResultJsonSerializer, loanDelinquencyDomainService,

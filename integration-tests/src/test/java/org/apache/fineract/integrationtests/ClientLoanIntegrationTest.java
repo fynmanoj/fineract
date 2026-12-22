@@ -59,6 +59,7 @@ import org.apache.fineract.client.models.AllowAttributeOverrides;
 import org.apache.fineract.client.models.BusinessDateRequest;
 import org.apache.fineract.client.models.GetJournalEntriesTransactionIdResponse;
 import org.apache.fineract.client.models.GetLoanTransactionRelation;
+import org.apache.fineract.client.models.GetLoansLoanIdLoanChargePaidByData;
 import org.apache.fineract.client.models.GetLoansLoanIdLoanTransactionRelation;
 import org.apache.fineract.client.models.GetLoansLoanIdRepaymentPeriod;
 import org.apache.fineract.client.models.GetLoansLoanIdResponse;
@@ -2617,7 +2618,8 @@ public class ClientLoanIntegrationTest {
 
             ArrayList<HashMap> loanTransactionDetails = LOAN_TRANSACTION_HELPER.getLoanTransactionDetails(REQUEST_SPEC, RESPONSE_SPEC,
                     loanID);
-            validateAccrualTransactionForDisbursementCharge(loanTransactionDetails);
+            validateDisbursementChargeCollectedByRepaymentAtDisbursement(loanID, loanTransactionDetails,
+                    (Integer) getloanCharge(percentageDisbursementCharge, loanCharges).get("id"), 120.00f);
             final JournalEntry[] assetAccountInitialEntry = {
                     new JournalEntry(Float.parseFloat("120.00"), JournalEntry.TransactionType.DEBIT),
                     new JournalEntry(Float.parseFloat("12000.00"), JournalEntry.TransactionType.CREDIT),
@@ -7560,15 +7562,34 @@ public class ClientLoanIntegrationTest {
         LoanStatusChecker.verifyLoanAccountIsClosed(loanStatusHashMap);
     }
 
-    private void validateAccrualTransactionForDisbursementCharge(ArrayList<HashMap> loanTransactionDetails) {
-        List<HashMap> disbursementTransactions = loanTransactionDetails.stream()
+    /**
+     * A disbursement charge is collected, and its fee income recognised, by the "Repayment (at time of disbursement)"
+     * transaction, which carries the charge allocation. No accrual transaction is created for it (FINERACT-2142 /
+     * SSP-44): such an accrual had a fee portion but no charge allocation and no journal entries, and failed advanced
+     * accounting validation when reversed.
+     */
+    private void validateDisbursementChargeCollectedByRepaymentAtDisbursement(Integer loanID, ArrayList<HashMap> loanTransactionDetails,
+            Integer disbursementLoanChargeId, Float disbursementChargeAmount) {
+        List<HashMap> repaymentAtDisbursementTransactions = loanTransactionDetails.stream()
                 .filter(transactionDetail -> (Boolean) ((LinkedHashMap) transactionDetail.get("type")).get("repaymentAtDisbursement"))
                 .toList();
         List<HashMap> accrualTransactions = loanTransactionDetails.stream()
                 .filter(transactionDetail -> (Boolean) ((LinkedHashMap) transactionDetail.get("type")).get("accrual")).toList();
-        assertEquals(disbursementTransactions.size(), accrualTransactions.size(), 1);
-        assertEquals((Float) disbursementTransactions.get(0).get("amount"), (Float) accrualTransactions.get(0).get("amount"));
-        assertTrue(StringUtils.isNotBlank((String) accrualTransactions.get(0).get("externalId")));
+        assertEquals(1, repaymentAtDisbursementTransactions.size());
+        assertEquals(0, accrualTransactions.size(), "No accrual transaction is expected for a disbursement charge: " + accrualTransactions);
+
+        HashMap repaymentAtDisbursement = repaymentAtDisbursementTransactions.get(0);
+        assertEquals(disbursementChargeAmount, (Float) repaymentAtDisbursement.get("amount"));
+        assertEquals(disbursementChargeAmount, (Float) repaymentAtDisbursement.get("feeChargesPortion"));
+
+        Set<GetLoansLoanIdLoanChargePaidByData> chargesPaidBy = LOAN_TRANSACTION_HELPER
+                .getLoanTransactionDetails(loanID.longValue(), ((Integer) repaymentAtDisbursement.get("id")).longValue())
+                .getLoanChargePaidByList();
+        assertNotNull(chargesPaidBy);
+        assertEquals(1, chargesPaidBy.size());
+        GetLoansLoanIdLoanChargePaidByData chargePaidBy = chargesPaidBy.iterator().next();
+        assertEquals(Long.valueOf(disbursementLoanChargeId.longValue()), chargePaidBy.getChargeId());
+        assertEquals(0, BigDecimal.valueOf(disbursementChargeAmount).compareTo(BigDecimal.valueOf(chargePaidBy.getAmount())));
     }
 
     private void addRepaymentValues(List<Map<String, Object>> expectedvalues, Calendar todaysDate, int addPeriod, boolean isAddDays,

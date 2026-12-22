@@ -87,6 +87,7 @@ import org.apache.fineract.portfolio.group.data.GroupGeneralData;
 import org.apache.fineract.portfolio.group.service.CenterReadPlatformService;
 import org.apache.fineract.portfolio.group.service.GroupReadPlatformService;
 import org.apache.fineract.portfolio.loanaccount.data.LoanAccountData;
+import org.apache.fineract.portfolio.loanaccount.domain.LoanStatus;
 import org.apache.fineract.portfolio.loanaccount.service.LoanReadPlatformService;
 import org.apache.fineract.portfolio.loanproduct.data.LoanProductData;
 import org.apache.fineract.portfolio.loanproduct.service.LoanProductReadPlatformService;
@@ -438,7 +439,7 @@ public class BulkImportWorkbookPopulatorServiceImpl implements BulkImportWorkboo
         List<FundData> funds = fetchFunds();
         List<PaymentTypeData> paymentTypes = fetchPaymentTypes();
         List<CurrencyData> currencies = fetchCurrencies();
-        List<LoanAccountData> loans = fetchLoanAccounts(officeId);
+        List<LoanAccountData> loans = fetchActiveLoanAccounts(officeId);
         return new LoanRepaymentWorkbookPopulator(loans, new OfficeSheetPopulator(offices), new ClientSheetPopulator(clients, offices),
                 new ExtrasSheetPopulator(funds, paymentTypes, currencies));
     }
@@ -452,6 +453,19 @@ public class BulkImportWorkbookPopulatorServiceImpl implements BulkImportWorkboo
             loanAccounts = loanReadPlatformService.retrieveAll(searchParameters).getPageItems();
         }
         return loanAccounts;
+    }
+
+    private List<LoanAccountData> fetchActiveLoanAccounts(final Long officeId) {
+        SearchParameters searchParameters = buildActiveLoanSearchParameters(officeId);
+
+        return loanReadPlatformService.retrieveAll(searchParameters).getPageItems();
+    }
+
+    static SearchParameters buildActiveLoanSearchParameters(final Long officeId) {
+        return SearchParameters.builder()
+                .officeId(officeId)
+                .status(LoanStatus.ACTIVE.getValue().toString())
+                .build();
     }
 
     private WorkbookPopulator populateJournalEntriesWorkbook(Long officeId) {
